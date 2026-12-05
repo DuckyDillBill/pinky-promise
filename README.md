@@ -21,6 +21,8 @@ Built at the Draki Pink Hackathon (San Francisco, Dec 4 2026).
 
 ## Run it
 
+Database: run `supabase/schema.sql` in a Supabase project and put its URL and publishable key at the top of `index.html`.
+
 Static site: serve the folder (`npx serve .`) or deploy to Vercel. For captions, set `OPENAI_API_KEY` in the Vercel project's environment variables.
 
 ## Privacy
