@@ -342,10 +342,12 @@ async function uploadToRoll(id, files, st, by, onRow, onFaces){
 }
 
 // "Face key": remember your face on this device so future rolls are one tap.
-const myFace = () => store.get("myface");
+// Face keys from older face models don't compare correctly with new ones, so they're versioned.
+const FACE_V = 2;
+const myFace = () => { const f = store.get("myface"); return f && f.v === FACE_V ? f : null; };
 const avgDesc = ds => ds[0].map((_, i) => Math.round(ds.reduce((a, d) => a + d[i], 0) / ds.length * 10000) / 10000);
 function rememberFace(name, url, d){
-  const f = myFace() || { name, url, descs: [] };
+  const f = myFace() || { v: FACE_V, name, url, descs: [] };
   f.name = f.name || name; f.url = f.url || url;
   if (d) f.descs = [...(f.descs || []), d].slice(-6);
   store.set("myface", f);
