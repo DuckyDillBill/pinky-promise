@@ -186,7 +186,7 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SB_URL = "https://eltoeagrbealczcxoqmx.supabase.co";
 const SB_KEY = "sb_publishable_6DAm1P8MI_Yi5SKUqbYPCQ_M7dsLFzl";
 const sb = createClient(SB_URL, SB_KEY);
-const MATCH = 0.6;
+const MATCH = 0.55;
 
 const $app = document.getElementById("app");
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -285,10 +285,16 @@ async function oneFace(canvas){
   return vec(r[0].descriptor);
 }
 const dist = (a,b) => { let s=0; for(let i=0;i<a.length;i++){ const d=a[i]-b[i]; s+=d*d } return Math.sqrt(s); };
+// A face counts as you only if it's close to your face key AND closer to you than to anyone else on the roll.
+let ROSTER = [];
 function isIn(photo, member){
   if ((photo.tagged||[]).includes(member.id)) return true;
   if (!member.descriptor) return false;
-  return (photo.faces||[]).some(f => dist(f, member.descriptor) < MATCH);
+  const others = ROSTER.filter(o => o.id !== member.id && o.descriptor);
+  return (photo.faces||[]).some(f => {
+    const d = dist(f, member.descriptor);
+    return d < MATCH && others.every(o => dist(f, o.descriptor) > d);
+  });
 }
 async function uploadBlob(nightId, blob, prefix){
   const path = `${nightId}/${prefix}-${Date.now()}-${rid(5)}.jpg`;
@@ -530,7 +536,7 @@ async function host(id){
     sb.from("members").select("*").eq("night_id", id).order("created_at"),
     sb.from("photos").select("*").eq("night_id", id).order("created_at", { ascending: false }),
   ]);
-  members = ms || []; photos = ps || [];
+  members = ms || []; photos = ps || []; ROSTER = members;
   renderRoster(); renderGrid();
 
   const ch = sb.channel("host-"+id)
@@ -748,7 +754,11 @@ async function album(id, mid){
   }
   async function saveAll(){ toast("Getting your prints…"); await shareFiles(mine); }
 
-  const { data: ps } = await sb.from("photos").select("*").eq("night_id", id).order("created_at", { ascending: false });
+  const [{ data: ps }, { data: ros }] = await Promise.all([
+    sb.from("photos").select("*").eq("night_id", id).order("created_at", { ascending: false }),
+    sb.from("members").select("id,descriptor").eq("night_id", id),
+  ]);
+  ROSTER = ros || [];
   let all = ps || [];
   mine = all.filter(p => isIn(p, me));
   render();
@@ -763,8 +773,14 @@ async function album(id, mid){
     render(new Set(mine.filter(p=>!before.has(p.id)).map(p=>p.id)));
     if (mine.length) native({ type: "haptic" });
   };
+  const syncRoster = ({ new: m }) => {
+    const x = ROSTER.find(r => r.id === m.id); x ? Object.assign(x, m) : ROSTER.push(m);
+    if (m.id === mid) return gotFace(m.descriptor, document.getElementById("learn"), true);
+    mine = all.filter(p => isIn(p, me)); render();
+  };
   const mch = sb.channel("member-"+mid)
-    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "members", filter: `id=eq.${mid}` }, ({ new: m }) => gotFace(m.descriptor, document.getElementById("learn"), true))
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "members", filter: `night_id=eq.${id}` }, syncRoster)
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "members", filter: `night_id=eq.${id}` }, syncRoster)
     .subscribe();
   cleanup.push(() => sb.removeChannel(mch));
   if (!me.descriptor) {
