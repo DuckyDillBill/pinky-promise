@@ -371,7 +371,7 @@ async function host(id){
       <div class="env-title display">${esc(night.name)}</div>
       <div class="qr">
         <img alt="QR code to join" src="https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=0&color=7E0B3D&bgcolor=FFF3F7&data=${encodeURIComponent(joinUrl)}">
-        <div><div class="label">Scan to get<br>your pics</div><button class="copy" id="cp">Copy link</button></div>
+        <div><div class="label">Scan to get<br>your pics</div><button class="copy" id="cp">Copy link</button><br><button class="copy" id="cohost">Add a co-host</button></div>
       </div>
       <div class="env-row"><span>On this roll</span><b id="mc">0 people</b></div>
       <div class="roster" id="roster"></div>
@@ -385,6 +385,22 @@ async function host(id){
     <div class="prints" id="grid"></div>
     </div></div>
     ${foot()}`;
+  // Anyone with the host link can run the roll too (upload, tag, show the QR). Remember it on this device.
+  { const h = store.get("hosting") || []; if (!h.find(r => r.id === id)) store.set("hosting", [...h, { id, name: night.name }]); }
+  document.getElementById("cohost").onclick = () => {
+    const hostUrl = `${location.origin}${location.pathname}#/n/${id}/host`;
+    const s = document.createElement("div"); s.className = "sheet";
+    s.innerHTML = `<div class="sheet-in" style="text-align:center">
+      <div class="label">Co-host scans this</div>
+      <div class="display" style="font-size:40px;margin:8px 0 14px">Run the roll together</div>
+      <img alt="Co-host QR" style="width:220px;height:220px;border:1.5px solid var(--ink);background:var(--print);padding:8px" src="https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=0&color=7E0B3D&bgcolor=FFF3F7&data=${encodeURIComponent(hostUrl)}">
+      <p class="label" style="margin:14px 0">They can drop in photos, tag people and show the join code.</p>
+      <button class="btn" id="cc">Copy co-host link</button><button class="btn ghost" id="cx" style="margin-top:12px">Close</button></div>`;
+    s.onclick = e => { if (e.target === s) s.remove(); };
+    s.querySelector("#cx").onclick = () => s.remove();
+    s.querySelector("#cc").onclick = async () => { try{ await navigator.clipboard.writeText(hostUrl); toast("Co-host link copied"); }catch{ prompt("Copy this link", hostUrl); } };
+    document.body.appendChild(s);
+  };
   document.getElementById("cp").onclick = async () => { try{ await navigator.clipboard.writeText(joinUrl); toast("Link copied"); }catch{ prompt("Copy this link", joinUrl); } };
 
   const renderRoster = (newId) => {
