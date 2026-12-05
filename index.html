@@ -125,6 +125,32 @@
   @keyframes tick{to{transform:translateX(-50%)}}
   .env-cap{font-size:15px;color:var(--hot);margin:-2px 0 6px;min-height:0;transform:rotate(-1.2deg);transform-origin:left}
   .env-cap.in{animation:fade .6s}
+  .rest{margin-top:34px;border-top:1.5px dashed var(--line);padding-top:16px}
+  .rest-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+  .rest-head .copy{margin:0}
+  .prints.mini{grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+  .prints.mini .print{padding:3px;box-shadow:0 4px 10px -8px rgba(126,11,61,.5)}
+  .prints.mini .ph{aspect-ratio:1}
+  @media (max-width: 899px){
+    body.is-home{height:100dvh;overflow:hidden;padding-bottom:max(14px,env(safe-area-inset-bottom))}
+    body.is-home #app{height:100%;display:flex;flex-direction:column}
+    body.is-home .home-split{flex:1;display:flex;flex-direction:column;justify-content:space-between;min-height:0}
+    body.is-home h1.display{font-size:min(16vw,7.8dvh)}
+    body.is-home .col-left{min-height:0}
+    body.is-home p.lede{margin:10px 0 0;font-size:13.5px}
+    body.is-home .how,body.is-home .rule,body.is-home .foot{display:none}
+    body.is-home .field{margin-bottom:8px}
+    body.is-home input[type=text]{padding:11px 12px;font-size:16px}
+    body.is-home .stack>*+*{margin-top:8px}
+    body.is-home .topbar{margin-bottom:14px}
+    body.is-home .recent{margin-top:10px}
+  }
+  @media (max-width: 899px) and (max-height: 720px){
+    body.is-home p.lede{display:none}
+    body.is-home .ticker span{padding:5px 0}
+  }
+  .recent{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:16px}
+  .recent a{font-size:12px;color:var(--hot);text-transform:uppercase;letter-spacing:.06em}
   .selfie-preview.pop{animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
   @media (min-width: 900px){
     body{padding-left:40px;padding-right:40px}
@@ -314,6 +340,7 @@ function route(){
   window.scrollTo(0,0);
   const p = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
   $app.className = (p[0] === "n" && p[2] !== "host") ? "narrow" : "";
+  document.body.classList.toggle("is-home", p[0] !== "n");
   if (p[0] === "n" && p[1] && p[2] === "host") return host(p[1]);
   if (p[0] === "n" && p[1] && p[2] === "me" && p[3]) return album(p[1], p[3]);
   if (p[0] === "n" && p[1]) return join(p[1]);
@@ -342,8 +369,8 @@ function home(){
       <li><span>You drop in the night's photos.</span></li>
       <li><span>Each friend's prints develop on their phone. Only the ones they're in.</span></li>
     </ol>
+    ${mine.length ? `<div class="recent"><span class="label">Your rolls:</span>${mine.slice(-3).reverse().map(r=>`<a href="#/n/${esc(r.id)}/host">${esc(r.name)}</a>`).join("")}</div>` : ""}
     </div></div>
-    ${mine.length ? `<hr class="rule"><div class="label">Your rolls</div><div class="stack" style="margin-top:10px">${mine.slice(-4).reverse().map(r=>`<a class="btn ghost" href="#/n/${esc(r.id)}/host">${esc(r.name)}</a>`).join("")}</div>` : ""}
     ${foot()}`;
   document.getElementById("f").onsubmit = async e => {
     e.preventDefault();
@@ -603,16 +630,27 @@ async function album(id, mid){
       body.innerHTML = `<div class="empty"><div class="display" style="font-size:34px;margin-bottom:8px"><span class="live"></span> Looking for you</div>Checking ${all.length} photo${all.length===1?"":"s"} on this roll. Hang tight.</div>`;
       return;
     }
+    const rest = all.filter(p => !mine.find(m => m.id === p.id));
+    const restHtml = rest.length ? `<div class="rest">
+        <div class="rest-head"><span class="label">Rest of the roll · ${rest.length}</span><button class="copy" id="saveroll">Save the whole roll (${all.length})</button></div>
+        <div class="prints mini">${rest.map(p => `<div class="print" data-rid="${p.id}"><div class="ph"><img src="${esc(p.url)}" loading="lazy" alt=""></div></div>`).join("")}</div>
+      </div>` : "";
+    const wireRest = () => {
+      body.querySelectorAll("[data-rid]").forEach(el => el.onclick = () => view(all.find(p=>p.id===el.dataset.rid)));
+      const sr = document.getElementById("saveroll"); if (sr) sr.onclick = async () => { toast("Getting the whole roll…"); await shareFiles(all); };
+    };
     if (!mine.length){
-      body.innerHTML = `<div class="empty"><div class="display" style="font-size:34px;margin-bottom:8px">Still in the darkroom</div>When ${esc(night.host_name)} drops in the photos, the ones you're in develop right here. Keep this page open.</div>`;
+      body.innerHTML = `<div class="empty"><div class="display" style="font-size:34px;margin-bottom:8px">Still in the darkroom</div>When ${esc(night.host_name)} drops in the photos, the ones you're in develop right here. Keep this page open.</div>${restHtml}`;
+      wireRest();
       return;
     }
-    body.innerHTML = `<button class="btn" id="save">Save all ${mine.length}</button>
+    body.innerHTML = `<button class="btn" id="save">Save all ${mine.length} of you</button>
       <div class="prints">${mine.map(p => `<div class="print ${fresh.has(p.id)?"developing drop":""}" data-id="${p.id}" style="transform:rotate(${rot(p.id)}deg)">
         ${fresh.has(p.id)?`<span class="stamp">NEW</span>`:""}
         <div class="ph"><img src="${esc(p.url)}" alt=""></div>
-        <div class="cap">${fmtTime(p.created_at)} · <b>${esc(night.name)}</b></div></div>`).join("")}</div>`;
-    body.querySelectorAll(".print").forEach(el => el.onclick = () => view(mine.find(p=>p.id===el.dataset.id)));
+        <div class="cap">${fmtTime(p.created_at)} · <b>${esc(night.name)}</b></div></div>`).join("")}</div>${restHtml}`;
+    body.querySelectorAll("[data-id]").forEach(el => el.onclick = () => view(mine.find(p=>p.id===el.dataset.id)));
+    wireRest();
     document.getElementById("save").onclick = saveAll;
   };
   const view = p => {
@@ -676,6 +714,7 @@ async function album(id, mid){
       if (has) Object.assign(has, p);
       else { mine.unshift(p); render(new Set([p.id])); toast("A new print just developed"); native({ type: "haptic" }); if (navigator.vibrate) navigator.vibrate(60); }
     } else if (has) { mine = mine.filter(x=>x.id!==p.id); render(); }
+    else render();
   };
   const ch = sb.channel("me-"+mid)
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "photos", filter: `night_id=eq.${id}` }, onPhoto)
