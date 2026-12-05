@@ -564,9 +564,10 @@ async function host(id){
       const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext("2d").drawImage(img,0,0);
       const d = await oneFace(c);
       if (!d || (m.descriptor && !force)) return;
-      m.descriptor = d; renderGrid();
       const q = sb.from("members").update({ descriptor: d }).eq("id", m.id);
       await (force ? q : q.is("descriptor", null));
+      const { data: fresh } = await sb.from("members").select("descriptor").eq("id", m.id).single();
+      m.descriptor = fresh?.descriptor || d; renderGrid();
     }catch(err){ console.error(err); }
   }
   members.filter(m => !m.descriptor).forEach(learnFor);
@@ -794,8 +795,9 @@ async function album(id, mid){
         const d = await oneFace(c);
         if (me.descriptor) return;
         if (!d) { ls.textContent = "Couldn't read your face · the host can tag you"; return; }
-        gotFace(d, ls);
         await sb.from("members").update({ descriptor: d }).eq("id", mid).is("descriptor", null);
+        const { data: fresh } = await sb.from("members").select("descriptor").eq("id", mid).single();
+        gotFace(fresh?.descriptor || d, ls, true);
       }catch(err){ console.error(err); ls.textContent = "Couldn't read your face · the host can tag you"; }
     })();
   }
