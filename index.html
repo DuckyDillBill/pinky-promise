@@ -214,7 +214,7 @@ function loadFace(){
     await faceapi.tf.ready();
     await Promise.all([
       faceapi.nets.tinyFaceDetector.loadFromUri(M),
-      faceapi.nets.faceLandmark68TinyNet.loadFromUri(M),
+      faceapi.nets.faceLandmark68Net.loadFromUri(M),
       faceapi.nets.faceRecognitionNet.loadFromUri(M),
     ]);
   })();
@@ -234,7 +234,7 @@ async function shrink(file, max=1600){
 const vec = d => Array.from(d, x => Math.round(x*10000)/10000);
 async function facesIn(canvas){
   await loadFace();
-  const r = await faceapi.detectAllFaces(canvas, new faceapi.TinyFaceDetectorOptions({ inputSize: 608, scoreThreshold: 0.35 })).withFaceLandmarks(true).withFaceDescriptors();
+  const r = await faceapi.detectAllFaces(canvas, new faceapi.TinyFaceDetectorOptions({ inputSize: 608, scoreThreshold: 0.35 })).withFaceLandmarks().withFaceDescriptors();
   return r.map(x => vec(x.descriptor));
 }
 let ssdReady;
@@ -249,7 +249,7 @@ async function facesInGroup(canvas){
   try { await loadSSD(); } catch { return facesIn(canvas); }
   const found = []; // { box:{x,y,w,h} in original pixels, d: descriptor, zoomed }
   const run = async (c, ox, oy, scale, conf, zoomed) => {
-    const r = await faceapi.detectAllFaces(c, new faceapi.SsdMobilenetv1Options({ minConfidence: conf })).withFaceLandmarks(true).withFaceDescriptors();
+    const r = await faceapi.detectAllFaces(c, new faceapi.SsdMobilenetv1Options({ minConfidence: conf })).withFaceLandmarks().withFaceDescriptors();
     for (const x of r) {
       const b = x.detection.box;
       found.push({ box: { x: ox + b.x/scale, y: oy + b.y/scale, w: b.width/scale, h: b.height/scale }, d: vec(x.descriptor), zoomed });
@@ -278,7 +278,8 @@ async function facesInGroup(canvas){
 const loadImg = src => new Promise((res,rej)=>{ const i=new Image(); i.crossOrigin="anonymous"; i.onload=()=>res(i); i.onerror=rej; i.src=src; });
 async function oneFace(canvas){
   await loadFace();
-  const r = await faceapi.detectAllFaces(canvas, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.3 })).withFaceLandmarks(true).withFaceDescriptors();
+  const ssd = faceapi.nets.ssdMobilenetv1.isLoaded;
+  const r = await faceapi.detectAllFaces(canvas, ssd ? new faceapi.SsdMobilenetv1Options({ minConfidence: 0.4 }) : new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.3 })).withFaceLandmarks().withFaceDescriptors();
   if (!r.length) return null;
   r.sort((a,b) => b.detection.box.area - a.detection.box.area);
   return vec(r[0].descriptor);
@@ -494,16 +495,17 @@ async function host(id){
   cleanup.push(() => sb.removeChannel(ch));
 
   // The host's laptop has the face models loaded already, so it learns new friends' faces faster than their phones can.
-  async function learnFor(m){
-    if (m.descriptor || !m.selfie_url) return;
+  async function learnFor(m, force){
+    if ((m.descriptor && !force) || !m.selfie_url) return;
     try{
       await loadFace();
       const img = await loadImg(m.selfie_url);
       const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext("2d").drawImage(img,0,0);
       const d = await oneFace(c);
-      if (!d || m.descriptor) return;
+      if (!d || (m.descriptor && !force)) return;
       m.descriptor = d; renderGrid();
-      await sb.from("members").update({ descriptor: d }).eq("id", m.id).is("descriptor", null);
+      const q = sb.from("members").update({ descriptor: d }).eq("id", m.id);
+      await (force ? q : q.is("descriptor", null));
     }catch(err){ console.error(err); }
   }
   members.filter(m => !m.descriptor).forEach(learnFor);
@@ -520,6 +522,8 @@ async function host(id){
     if (!photos.length) return toast("No photos yet");
     st.innerHTML = `<span class="spin"></span> Loading the darkroom…`;
     try { await loadSSD(); } catch { st.textContent = "Face engine didn't load."; return; }
+    st.innerHTML = `<span class="spin"></span> Re-learning ${members.length} face${members.length===1?"":"s"}…`;
+    for (const m of members) await learnFor(m, true);
     let i = 0;
     for (const p of photos) {
       i++; st.innerHTML = `<span class="spin"></span> Re-scanning ${i} of ${photos.length}`;
@@ -677,8 +681,8 @@ async function album(id, mid){
   mine = all.filter(p => isIn(p, me));
   render();
 
-  const gotFace = (d, ls) => {
-    if (!d || me.descriptor) return;
+  const gotFace = (d, ls, update) => {
+    if (!d || (me.descriptor && !update)) return;
     me.descriptor = d;
     if (ls) { ls.textContent = "Face learned ✓"; setTimeout(()=>{ ls.textContent = ""; }, 2500); }
     const before = new Set(mine.map(p=>p.id));
@@ -687,7 +691,7 @@ async function album(id, mid){
     if (mine.length) native({ type: "haptic" });
   };
   const mch = sb.channel("member-"+mid)
-    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "members", filter: `id=eq.${mid}` }, ({ new: m }) => gotFace(m.descriptor, document.getElementById("learn")))
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "members", filter: `id=eq.${mid}` }, ({ new: m }) => gotFace(m.descriptor, document.getElementById("learn"), true))
     .subscribe();
   cleanup.push(() => sb.removeChannel(mch));
   if (!me.descriptor) {
