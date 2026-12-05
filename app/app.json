@@ -1,0 +1,33 @@
+{
+  "expo": {
+    "name": "Pinky Promise",
+    "slug": "pinky-promise",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Take a selfie so the photos you're in can find you.",
+        "NSPhotoLibraryUsageDescription": "Add photos from tonight to the roll.",
+        "NSPhotoLibraryAddUsageDescription": "Save your prints to Photos."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "backgroundColor": "#FFD9E5",
+    "splash": {
+      "backgroundColor": "#FFD9E5"
+    }
+  }
+}

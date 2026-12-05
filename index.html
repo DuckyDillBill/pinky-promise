@@ -169,6 +169,7 @@ const store = {
   set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)) }catch{} }
 };
 const rid = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => "abcdefghjkmnpqrstuvwxyz23456789"[b % 31]).join("");
+const native = msg => { try { window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify(msg)); } catch {} };
 function toast(msg){ const t=document.createElement("div"); t.className="toast"; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),2200); }
 const TICK = "I'll send you the pics later ✕ Pinky promise ✕ ".repeat(6);
 const top = (right="") => `<div class="ticker"><div><span>${TICK}</span><span>${TICK}</span></div></div><div class="topbar"><a class="brand" href="#/">Pinky<span>·</span>Promise</a><span class="label">${right}</span></div>`;
@@ -319,6 +320,7 @@ function route(){
   home();
 }
 addEventListener("hashchange", route);
+document.addEventListener("click", e => { if (e.target.closest(".btn,.chip,.print")) native({ type: "tap" }); });
 
 /* ---------- home ---------- */
 function home(){
@@ -434,7 +436,7 @@ async function host(id){
 
   const ch = sb.channel("host-"+id)
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "members", filter: `night_id=eq.${id}` }, ({ new: m }) => {
-      if (!members.find(x=>x.id===m.id)) { members.push(m); renderRoster(m.id); renderGrid(); toast(`${m.name} joined the roll`); learnFor(m); }
+      if (!members.find(x=>x.id===m.id)) { members.push(m); renderRoster(m.id); renderGrid(); toast(`${m.name} joined the roll`); native({ type: "haptic" }); learnFor(m); }
     })
     .on("postgres_changes", { event: "UPDATE", schema: "public", table: "members", filter: `night_id=eq.${id}` }, ({ new: m }) => {
       const x = members.find(y=>y.id===m.id); if (x) { Object.assign(x, m); renderGrid(); }
@@ -628,6 +630,7 @@ async function album(id, mid){
     const before = new Set(mine.map(p=>p.id));
     mine = all.filter(p => isIn(p, me));
     render(new Set(mine.filter(p=>!before.has(p.id)).map(p=>p.id)));
+    if (mine.length) native({ type: "haptic" });
   };
   const mch = sb.channel("member-"+mid)
     .on("postgres_changes", { event: "UPDATE", schema: "public", table: "members", filter: `id=eq.${mid}` }, ({ new: m }) => gotFace(m.descriptor, document.getElementById("learn")))
@@ -655,7 +658,7 @@ async function album(id, mid){
     const has = mine.find(x=>x.id===p.id);
     if (isIn(p, me)) {
       if (has) Object.assign(has, p);
-      else { mine.unshift(p); render(new Set([p.id])); toast("A new print just developed"); if (navigator.vibrate) navigator.vibrate(60); }
+      else { mine.unshift(p); render(new Set([p.id])); toast("A new print just developed"); native({ type: "haptic" }); if (navigator.vibrate) navigator.vibrate(60); }
     } else if (has) { mine = mine.filter(x=>x.id!==p.id); render(); }
   };
   const ch = sb.channel("me-"+mid)

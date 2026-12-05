@@ -26,3 +26,13 @@ Static site: serve the folder (`npx serve .`) or deploy to Vercel. For captions,
 ## Privacy
 
 Friends opt in by taking their own selfie. Matching only ever compares faces against people who joined that roll. The demo database is open for the hackathon; production would add row-level security per roll.
+
+## Native app (iPhone / Android)
+
+`app/` is an Expo app that wraps Pinky Promise in a native shell with haptics.
+
+```bash
+cd app
+npm install
+npx expo start --tunnel   # scan the QR code with the iPhone camera → opens in Expo Go
+```
