@@ -214,7 +214,7 @@ function loadFace(){
     await faceapi.tf.ready();
     await Promise.all([
       faceapi.nets.tinyFaceDetector.loadFromUri(M),
-      faceapi.nets.faceLandmark68Net.loadFromUri(M),
+      faceapi.nets.faceLandmark68TinyNet.loadFromUri(M),
       faceapi.nets.faceRecognitionNet.loadFromUri(M),
     ]);
   })();
@@ -234,7 +234,7 @@ async function shrink(file, max=1600){
 const vec = d => Array.from(d, x => Math.round(x*10000)/10000);
 async function facesIn(canvas){
   await loadFace();
-  const r = await faceapi.detectAllFaces(canvas, new faceapi.TinyFaceDetectorOptions({ inputSize: 608, scoreThreshold: 0.35 })).withFaceLandmarks().withFaceDescriptors();
+  const r = await faceapi.detectAllFaces(canvas, new faceapi.TinyFaceDetectorOptions({ inputSize: 608, scoreThreshold: 0.35 })).withFaceLandmarks(true).withFaceDescriptors();
   return r.map(x => vec(x.descriptor));
 }
 let ssdReady;
@@ -249,7 +249,7 @@ async function facesInGroup(canvas){
   try { await loadSSD(); } catch { return facesIn(canvas); }
   const found = []; // { box:{x,y,w,h} in original pixels, d: descriptor, zoomed }
   const run = async (c, ox, oy, scale, conf, zoomed) => {
-    const r = await faceapi.detectAllFaces(c, new faceapi.SsdMobilenetv1Options({ minConfidence: conf })).withFaceLandmarks().withFaceDescriptors();
+    const r = await faceapi.detectAllFaces(c, new faceapi.SsdMobilenetv1Options({ minConfidence: conf })).withFaceLandmarks(true).withFaceDescriptors();
     for (const x of r) {
       const b = x.detection.box;
       found.push({ box: { x: ox + b.x/scale, y: oy + b.y/scale, w: b.width/scale, h: b.height/scale }, d: vec(x.descriptor), zoomed });
@@ -278,8 +278,7 @@ async function facesInGroup(canvas){
 const loadImg = src => new Promise((res,rej)=>{ const i=new Image(); i.crossOrigin="anonymous"; i.onload=()=>res(i); i.onerror=rej; i.src=src; });
 async function oneFace(canvas){
   await loadFace();
-  const ssd = faceapi.nets.ssdMobilenetv1.isLoaded;
-  const r = await faceapi.detectAllFaces(canvas, ssd ? new faceapi.SsdMobilenetv1Options({ minConfidence: 0.4 }) : new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.3 })).withFaceLandmarks().withFaceDescriptors();
+  const r = await faceapi.detectAllFaces(canvas, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.3 })).withFaceLandmarks(true).withFaceDescriptors();
   if (!r.length) return null;
   r.sort((a,b) => b.detection.box.area - a.detection.box.area);
   return vec(r[0].descriptor);
@@ -343,7 +342,7 @@ async function uploadToRoll(id, files, st, by, onRow, onFaces){
 
 // "Face key": remember your face on this device so future rolls are one tap.
 // Face keys from older face models don't compare correctly with new ones, so they're versioned.
-const FACE_V = 2;
+const FACE_V = 3;
 const myFace = () => { const f = store.get("myface"); return f && f.v === FACE_V ? f : null; };
 const avgDesc = ds => ds[0].map((_, i) => Math.round(ds.reduce((a, d) => a + d[i], 0) / ds.length * 10000) / 10000);
 function rememberFace(name, url, d){
