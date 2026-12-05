@@ -16,7 +16,7 @@ Built at the Draki Pink Hackathon (San Francisco, Dec 4 2026).
 - **Mobile web app** – one `index.html`, no build step. Opens from a link or QR code; add to home screen for an app icon.
 - **Face matching in the browser** – [`@vladmandic/face-api`](https://github.com/vladmandic/face-api). Selfies use a light detector so phones join fast; group photos use SSD MobileNet plus a zoomed second pass over overlapping quarters to catch small, far-away faces. Hosts can tag by hand as a fallback.
 - **Supabase** – Postgres for rolls, members and photos, Storage for images, Realtime so prints appear the moment they're uploaded.
-- **OpenAI** – `api/caption.js` (Vercel function) looks at a friend's prints and writes the one-line caption on their envelope.
+- **OpenAI via TrustedRouter** – `api/caption.js` (Vercel function) looks at a friend's prints and writes the one-line caption on their envelope. Requests go through TrustedRouter (OpenAI-compatible, no prompt logging) when `TRUSTEDROUTER_API_KEY` is set, with OpenAI directly as fallback.
 - **Vercel** – hosting.
 
 ## Run it
