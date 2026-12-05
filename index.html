@@ -220,17 +220,31 @@ function loadSSD(){
 // Group shots: scan the whole photo, then zoom into overlapping quarters so small faces get found too.
 async function facesInGroup(canvas){
   try { await loadSSD(); } catch { return facesIn(canvas); }
-  const out = [];
-  const run = async c => (await faceapi.detectAllFaces(c, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.3 })).withFaceLandmarks(true).withFaceDescriptors()).forEach(x => out.push(vec(x.descriptor)));
-  await run(canvas);
-  const W = canvas.width, H = canvas.height;
-  for (const [x,y] of [[0,0],[.45,0],[0,.45],[.45,.45]]) {
+  const found = []; // { box:{x,y,w,h} in original pixels, d: descriptor, zoomed }
+  const run = async (c, ox, oy, scale, conf, zoomed) => {
+    const r = await faceapi.detectAllFaces(c, new faceapi.SsdMobilenetv1Options({ minConfidence: conf })).withFaceLandmarks(true).withFaceDescriptors();
+    for (const x of r) {
+      const b = x.detection.box;
+      found.push({ box: { x: ox + b.x/scale, y: oy + b.y/scale, w: b.width/scale, h: b.height/scale }, d: vec(x.descriptor), zoomed });
+    }
+  };
+  await run(canvas, 0, 0, 1, 0.35, false);
+  const W = canvas.width, H = canvas.height, Z = 1.7;
+  for (const [fx,fy] of [[0,0],[.45,0],[0,.45],[.45,.45]]) {
     const cw = W*.55, chh = H*.55, t = document.createElement("canvas");
-    t.width = Math.round(cw*1.7); t.height = Math.round(chh*1.7);
-    t.getContext("2d").drawImage(canvas, x*W, y*H, cw, chh, 0, 0, t.width, t.height);
-    await run(t);
+    t.width = Math.round(cw*Z); t.height = Math.round(chh*Z);
+    t.getContext("2d").drawImage(canvas, fx*W, fy*H, cw, chh, 0, 0, t.width, t.height);
+    await run(t, fx*W, fy*H, Z, 0.55, true);
   }
-  return out;
+  // Same face found in several passes → keep one. Small faces keep the zoomed-in read (sharper), big faces keep the full-photo read.
+  const iou = (a,b) => { const x1=Math.max(a.x,b.x), y1=Math.max(a.y,b.y), x2=Math.min(a.x+a.w,b.x+b.w), y2=Math.min(a.y+a.h,b.y+b.h); const i=Math.max(0,x2-x1)*Math.max(0,y2-y1); return i/(a.w*a.h+b.w*b.h-i); };
+  const groups = [];
+  for (const f of found) { const g = groups.find(g => g.some(o => iou(o.box, f.box) > 0.3)); g ? g.push(f) : groups.push([f]); }
+  return groups.map(g => {
+    const small = g[0].box.w < 90;
+    const pick = g.find(f => f.zoomed === small) || g[0];
+    return pick.d;
+  });
 }
 const loadImg = src => new Promise((res,rej)=>{ const i=new Image(); i.crossOrigin="anonymous"; i.onload=()=>res(i); i.onerror=rej; i.src=src; });
 async function oneFace(canvas){
