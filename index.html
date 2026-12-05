@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pinky Promise</title>
+<meta name="theme-color" content="#FFD9E5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Pinky">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="icon" href="/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#FFD9E5;
+    --paper-2:#FFC6D8;
+    --print:#FFF3F7;
+    --hot:#F0117A;
+    --hot-2:#D90A69;
+    --ink:#7E0B3D;
+    --ink-soft:#B0436F;
+    --line:#F2A3C0;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{overflow-x:hidden;background:var(--paper);color:var(--ink);-webkit-font-smoothing:antialiased}
+  body{
+    font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:14px;line-height:1.45;
+    min-height:100dvh;
+    padding:max(18px,env(safe-area-inset-top)) 18px max(28px,env(safe-area-inset-bottom));
+  }
+  /* paper grain */
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:50;opacity:.18;mix-blend-mode:multiply;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55  0 0 0 0 .05  0 0 0 0 .25  0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  #app{max-width:460px;margin:0 auto;position:relative}
+  .display{font-family:"Archivo",sans-serif;font-variation-settings:"wdth" 64;font-weight:850;text-transform:uppercase;letter-spacing:-.01em;line-height:.86}
+  .label{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-soft)}
+  .topbar{display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;border-bottom:1.5px solid var(--ink);margin-bottom:22px}
+  .brand{font-family:"Archivo";font-variation-settings:"wdth" 70;font-weight:900;text-transform:uppercase;font-size:15px;letter-spacing:.02em;color:var(--ink);text-decoration:none}
+  .brand span{color:var(--hot)}
+  h1.display{font-size:clamp(64px,21vw,104px);color:var(--ink)}
+  h1 .hot{color:var(--hot)}
+  .strike{position:relative;color:var(--ink-soft);opacity:.75}
+  .strike::after{content:"";position:absolute;left:-2%;right:-2%;top:48%;height:.09em;background:var(--hot);transform:rotate(-4deg)}
+  p.lede{margin:18px 0 28px;font-size:15px;max-width:34ch}
+  .field{margin-bottom:14px}
+  .field label{display:block;margin-bottom:6px}
+  input[type=text]{
+    width:100%;font:inherit;font-size:17px;color:var(--ink);background:var(--print);
+    border:1.5px solid var(--ink);border-radius:2px;padding:13px 12px;outline:none;
+  }
+  input[type=text]::placeholder{color:#D58AA8}
+  input[type=text]:focus{border-color:var(--hot);box-shadow:3px 3px 0 var(--hot)}
+  .btn{
+    display:flex;align-items:center;justify-content:center;gap:10px;width:100%;
+    font-family:"Archivo";font-variation-settings:"wdth" 75;font-weight:800;text-transform:uppercase;letter-spacing:.03em;font-size:19px;
+    background:var(--hot);color:var(--print);border:1.5px solid var(--ink);border-radius:2px;
+    padding:15px 16px;box-shadow:4px 4px 0 var(--ink);cursor:pointer;text-decoration:none;
+    transition:transform .08s, box-shadow .08s;
+  }
+  .btn:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
+  .btn.ghost{background:transparent;color:var(--ink);box-shadow:none}
+  .btn[disabled]{opacity:.55;pointer-events:none}
+  .btn input{display:none}
+  .stack>*+*{margin-top:14px}
+  .rule{border:0;border-top:1.5px dashed var(--line);margin:26px 0}
+  .how{list-style:none;counter-reset:s}
+  .how li{counter-increment:s;display:grid;grid-template-columns:34px 1fr;padding:10px 0;border-bottom:1px solid var(--line)}
+  .how li::before{content:"0" counter(s);font-weight:600;color:var(--hot)}
+  /* envelope / receipt */
+  .envelope{background:var(--paper-2);border:1.5px solid var(--ink);padding:16px;position:relative;margin-bottom:22px}
+  .envelope::after{content:"";position:absolute;left:0;right:0;bottom:-8px;height:8px;
+    background:radial-gradient(circle at 6px 0,transparent 5px,var(--paper-2) 5.5px) 0 0/12px 8px repeat-x}
+  .env-title{font-size:clamp(40px,13vw,60px);color:var(--ink);margin:6px 0 10px}
+  .env-row{display:flex;justify-content:space-between;font-size:12px;letter-spacing:.08em;text-transform:uppercase;border-top:1px dashed var(--ink-soft);padding-top:8px;margin-top:8px}
+  .env-row b{color:var(--hot);font-weight:600}
+  .qr{display:flex;gap:14px;align-items:center;margin-top:14px}
+  .qr img{width:118px;height:118px;background:var(--print);border:1.5px solid var(--ink);padding:6px;image-rendering:pixelated}
+  .qr .label{line-height:1.6}
+  .copy{font:inherit;font-size:12px;background:none;border:0;color:var(--hot);text-decoration:underline;cursor:pointer;padding:0;margin-top:6px}
+  /* roster */
+  .roster{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .chip{display:flex;align-items:center;gap:7px;background:var(--print);border:1.5px solid var(--ink);border-radius:999px;padding:3px 10px 3px 3px;font-size:13px}
+  .chip img,.chip i{width:26px;height:26px;border-radius:50%;object-fit:cover;background:var(--paper-2);display:block}
+  .chip.on{background:var(--hot);color:var(--print)}
+  .chip.new{animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+  @keyframes pop{from{transform:scale(.6);opacity:0}}
+  /* prints */
+  .prints{display:grid;grid-template-columns:1fr 1fr;gap:16px 14px;margin-top:16px}
+  .print{background:var(--print);padding:7px 7px 30px;box-shadow:0 1px 0 var(--line),0 8px 18px -10px rgba(126,11,61,.45);position:relative;cursor:pointer}
+  .print .ph{aspect-ratio:4/5;overflow:hidden;background:var(--paper-2);position:relative}
+  .print img{width:100%;height:100%;object-fit:cover;display:block}
+  .print .cap{position:absolute;left:9px;right:9px;bottom:7px;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .print .cap b{color:var(--hot);font-weight:600}
+  .print.developing img{animation:develop 3.2s ease-out both}
+  .print.developing .ph::after{content:"";position:absolute;inset:0;background:var(--hot);mix-blend-mode:screen;animation:fadeOut 3.2s ease-out both}
+  @keyframes develop{0%{filter:brightness(2.2) contrast(.3) saturate(0) blur(4px)}60%{filter:brightness(1.2) contrast(.8) saturate(.6) blur(.5px)}100%{filter:none}}
+  @keyframes fadeOut{0%{opacity:.85}100%{opacity:0}}
+  .print.drop{animation:drop .6s cubic-bezier(.2,1.3,.4,1) both}
+  @keyframes drop{from{transform:translateY(-30px) rotate(-8deg);opacity:0}}
+  .stamp{position:absolute;top:-8px;right:-6px;background:var(--hot);color:var(--print);font-size:10px;font-weight:600;letter-spacing:.1em;padding:3px 6px;transform:rotate(6deg);border:1.5px solid var(--ink)}
+  .empty{border:1.5px dashed var(--ink-soft);padding:28px 18px;text-align:center;margin-top:16px}
+  .live{display:inline-flex;align-items:center;gap:8px}
+  .live::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--hot);animation:blink 1.2s infinite}
+  @keyframes blink{50%{opacity:.2}}
+  .status{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft);margin-top:10px;min-height:18px}
+  .selfie-preview{width:132px;height:132px;border-radius:50%;object-fit:cover;border:1.5px solid var(--ink);display:block;margin:0 auto 16px;background:var(--paper-2)}
+  /* sheet */
+  .sheet{position:fixed;inset:0;background:rgba(126,11,61,.35);display:flex;align-items:flex-end;justify-content:center;z-index:40;animation:fade .2s}
+  @keyframes fade{from{opacity:0}}
+  .sheet-in{background:var(--paper);width:100%;max-width:460px;border-top:1.5px solid var(--ink);padding:18px 18px max(24px,env(safe-area-inset-bottom));animation:up .25s ease-out;max-height:92dvh;overflow:auto}
+  @keyframes up{from{transform:translateY(40px)}}
+  .sheet-in img.full{width:100%;display:block;border:7px solid var(--print);margin-bottom:14px}
+  .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--ink);color:var(--print);padding:10px 14px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;z-index:60;animation:up .25s}
+  .foot{margin-top:34px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-soft);display:flex;justify-content:space-between}
+  .spin{display:inline-block;width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:r .7s linear infinite;vertical-align:-1px}
+  @keyframes r{to{transform:rotate(360deg)}}
+  .ticker{width:100vw;margin-left:calc(50% - 50vw);margin-bottom:18px;margin-top:calc(-1 * max(18px,env(safe-area-inset-top)));padding-top:env(safe-area-inset-top);background:var(--hot);color:var(--print);border-bottom:1.5px solid var(--ink);overflow:hidden;white-space:nowrap}
+  .ticker>div{display:inline-flex;animation:tick 40s linear infinite}
+  .ticker span{font-family:"Archivo";font-variation-settings:"wdth" 70;font-weight:800;text-transform:uppercase;font-size:13px;letter-spacing:.06em;padding:7px 0}
+  @keyframes tick{to{transform:translateX(-50%)}}
+  .env-cap{font-size:15px;color:var(--hot);margin:-2px 0 6px;min-height:0;transform:rotate(-1.2deg);transform-origin:left}
+  .env-cap.in{animation:fade .6s}
+  .selfie-preview.pop{animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+  @media (min-width: 900px){
+    body{padding-left:40px;padding-right:40px}
+    #app.narrow{max-width:540px}
+    #app{max-width:1240px}
+    .ticker span{font-size:16px;padding:9px 0}
+    .split{display:grid;gap:56px;align-items:start}
+    .home-split{grid-template-columns:1.25fr 1fr;align-items:end;min-height:calc(100dvh - 210px)}
+    .home-split h1.display{font-size:clamp(96px,10.5vw,168px)}
+    .home-split p.lede{font-size:17px}
+    .home-split .col-right{padding-bottom:8px}
+    .host-split{grid-template-columns:minmax(380px,460px) 1fr}
+    .host-split .col-left{position:sticky;top:24px}
+    .host-split .env-title{font-size:clamp(56px,6vw,88px)}
+    .host-split .qr{flex-direction:column;align-items:flex-start}
+    .host-split .qr img{width:260px;height:260px;padding:10px}
+    .host-split .qr .label{font-size:14px}
+    .host-split .chip{font-size:15px;padding:4px 14px 4px 4px}
+    .host-split .chip img,.host-split .chip i{width:38px;height:38px}
+    .host-split .prints{grid-template-columns:repeat(3,1fr);gap:24px 20px}
+    .host-split .col-right .prints:empty::before{content:"Prints show up here";grid-column:1/-1;display:block;border:1.5px dashed var(--ink-soft);padding:120px 20px;text-align:center;font-family:"Archivo";font-variation-settings:"wdth" 64;font-weight:850;font-size:56px;text-transform:uppercase;color:var(--line)}
+    .prints{grid-template-columns:repeat(3,1fr)}
+  }
+  @media (min-width: 1300px){ .host-split .prints{grid-template-columns:repeat(4,1fr)} }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script type="module">
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+
+const SB_URL = "https://eltoeagrbealczcxoqmx.supabase.co";
+const SB_KEY = "sb_publishable_6DAm1P8MI_Yi5SKUqbYPCQ_M7dsLFzl";
+const sb = createClient(SB_URL, SB_KEY);
+const MATCH = 0.6;
+
+const $app = document.getElementById("app");
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store = {
+  get(k){ try{ return JSON.parse(localStorage.getItem(k)) }catch{ return null } },
+  set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)) }catch{} }
+};
+const rid = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => "abcdefghjkmnpqrstuvwxyz23456789"[b % 31]).join("");
+function toast(msg){ const t=document.createElement("div"); t.className="toast"; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),2200); }
+const TICK = "I'll send you the pics later ✕ Pinky promise ✕ ".repeat(6);
+const top = (right="") => `<div class="ticker"><div><span>${TICK}</span><span>${TICK}</span></div></div><div class="topbar"><a class="brand" href="#/">Pinky<span>·</span>Promise</a><span class="label">${right}</span></div>`;
+const foot = () => `<div class="foot"><span>Pinky Promise Photo Co.</span><span>No app needed</span></div>`;
+const rot = id => { let h=0; for(const c of String(id)) h=(h*31+c.charCodeAt(0))|0; return ((Math.abs(h)%5)-2)*0.7; };
+const fmtTime = t => new Date(t).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}).toLowerCase();
+
+/* ---------- face engine ---------- */
+let faceapi, faceReady;
+function loadFace(){
+  if (faceReady) return faceReady;
+  faceReady = (async () => {
+    faceapi = await import("https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7/dist/face-api.esm.js");
+    const M = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7/model/";
+    try { await faceapi.tf.setBackend("webgl"); } catch {}
+    await faceapi.tf.ready();
+    await Promise.all([
+      faceapi.nets.tinyFaceDetector.loadFromUri(M),
+      faceapi.nets.faceLandmark68TinyNet.loadFromUri(M),
+      faceapi.nets.faceRecognitionNet.loadFromUri(M),
+    ]);
+  })();
+  faceReady.catch(()=>{ faceReady = null; });
+  return faceReady;
+}
+async function shrink(file, max=1600){
+  let bmp;
+  try { bmp = await createImageBitmap(file, { imageOrientation: "from-image" }); }
+  catch { bmp = await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=URL.createObjectURL(file); }); }
+  const w = bmp.width, h = bmp.height, s = Math.min(1, max/Math.max(w,h));
+  const c = document.createElement("canvas"); c.width = Math.round(w*s); c.height = Math.round(h*s);
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.86));
+  return { canvas: c, blob };
+}
+const vec = d => Array.from(d, x => Math.round(x*10000)/10000);
+async function facesIn(canvas){
+  await loadFace();
+  const r = await faceapi.detectAllFaces(canvas, new faceapi.TinyFaceDetectorOptions({ inputSize: 608, scoreThreshold: 0.35 })).withFaceLandmarks(true).withFaceDescriptors();
+  return r.map(x => vec(x.descriptor));
+}
+let ssdReady;
+function loadSSD(){
+  if (ssdReady) return ssdReady;
+  ssdReady = loadFace().then(() => faceapi.nets.ssdMobilenetv1.loadFromUri("https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7/model/"));
+  ssdReady.catch(()=>{ ssdReady = null; });
+  return ssdReady;
+}
+// Group shots: scan the whole photo, then zoom into overlapping quarters so small faces get found too.
+async function facesInGroup(canvas){
+  try { await loadSSD(); } catch { return facesIn(canvas); }
+  const out = [];
+  const run = async c => (await faceapi.detectAllFaces(c, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.3 })).withFaceLandmarks(true).withFaceDescriptors()).forEach(x => out.push(vec(x.descriptor)));
+  await run(canvas);
+  const W = canvas.width, H = canvas.height;
+  for (const [x,y] of [[0,0],[.45,0],[0,.45],[.45,.45]]) {
+    const cw = W*.55, chh = H*.55, t = document.createElement("canvas");
+    t.width = Math.round(cw*1.7); t.height = Math.round(chh*1.7);
+    t.getContext("2d").drawImage(canvas, x*W, y*H, cw, chh, 0, 0, t.width, t.height);
+    await run(t);
+  }
+  return out;
+}
+const loadImg = src => new Promise((res,rej)=>{ const i=new Image(); i.crossOrigin="anonymous"; i.onload=()=>res(i); i.onerror=rej; i.src=src; });
+async function oneFace(canvas){
+  await loadFace();
+  const r = await faceapi.detectAllFaces(canvas, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.3 })).withFaceLandmarks(true).withFaceDescriptors();
+  if (!r.length) return null;
+  r.sort((a,b) => b.detection.box.area - a.detection.box.area);
+  return vec(r[0].descriptor);
+}
+const dist = (a,b) => { let s=0; for(let i=0;i<a.length;i++){ const d=a[i]-b[i]; s+=d*d } return Math.sqrt(s); };
+function isIn(photo, member){
+  if ((photo.tagged||[]).includes(member.id)) return true;
+  if (!member.descriptor) return false;
+  return (photo.faces||[]).some(f => dist(f, member.descriptor) < MATCH);
+}
+async function uploadBlob(nightId, blob, prefix){
+  const path = `${nightId}/${prefix}-${Date.now()}-${rid(5)}.jpg`;
+  const { error } = await sb.storage.from("pics").upload(path, blob, { contentType: "image/jpeg", upsert: false });
+  if (error) throw error;
+  return sb.storage.from("pics").getPublicUrl(path).data.publicUrl;
+}
+
+async function uploadToRoll(id, files, st, by, onRow){
+  if (!files.length) return 0;
+  st.innerHTML = `<span class="spin"></span> Loading the darkroom…`;
+  try { await loadSSD(); } catch { try { await loadFace(); } catch {} }
+  let done = 0;
+  for (const f of files){
+    try{
+      st.innerHTML = `<span class="spin"></span> Developing ${done+1} of ${files.length}`;
+      const { canvas, blob } = await shrink(f);
+      let faces = [];
+      try { if (faceapi) faces = await facesInGroup(canvas); } catch {}
+      const url = await uploadBlob(id, blob, "p");
+      const { data: row, error } = await sb.from("photos").insert({ night_id: id, url, faces, uploaded_by: by }).select().single();
+      if (error) throw error;
+      onRow && onRow(row);
+      done++;
+    }catch(err){ console.error(err); toast("One photo failed. Skipping."); }
+  }
+  st.textContent = `${done} photo${done===1?"":"s"} developed and sent`;
+  return done;
+}
+
+/* ---------- router ---------- */
+let cleanup = [];
+function route(){
+  cleanup.forEach(f => { try{ f() }catch{} }); cleanup = [];
+  window.scrollTo(0,0);
+  const p = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
+  $app.className = (p[0] === "n" && p[2] !== "host") ? "narrow" : "";
+  if (p[0] === "n" && p[1] && p[2] === "host") return host(p[1]);
+  if (p[0] === "n" && p[1] && p[2] === "me" && p[3]) return album(p[1], p[3]);
+  if (p[0] === "n" && p[1]) return join(p[1]);
+  home();
+}
+addEventListener("hashchange", route);
+
+/* ---------- home ---------- */
+function home(){
+  const mine = store.get("hosting") || [];
+  $app.innerHTML = `
+    ${top("Roll 001")}
+    <div class="split home-split"><div class="col-left">
+    <h1 class="display">I'll send<br>you the pics <span class="strike">later</span><br><span class="hot">Pinky<br>promise.</span></h1>
+    <p class="lede">Shoot the night. Drop the photos in once. Everyone you shot gets the ones they're in. Nobody downloads anything.</p>
+    </div><div class="col-right">
+    <form id="f" class="stack">
+      <div class="field"><label class="label" for="n">Name the night</label><input id="n" type="text" placeholder="Friday at Kip's" maxlength="40" required></div>
+      <div class="field"><label class="label" for="h">Your name</label><input id="h" type="text" placeholder="Dylan" maxlength="24" required></div>
+      <button class="btn" type="submit">Start a roll</button>
+    </form>
+    <hr class="rule">
+    <ol class="how">
+      <li><span>Friends scan your code and take one selfie.</span></li>
+      <li><span>You drop in the night's photos.</span></li>
+      <li><span>Each friend's prints develop on their phone. Only the ones they're in.</span></li>
+    </ol>
+    </div></div>
+    ${mine.length ? `<hr class="rule"><div class="label">Your rolls</div><div class="stack" style="margin-top:10px">${mine.slice(-4).reverse().map(r=>`<a class="btn ghost" href="#/n/${esc(r.id)}/host">${esc(r.name)}</a>`).join("")}</div>` : ""}
+    ${foot()}`;
+  document.getElementById("f").onsubmit = async e => {
+    e.preventDefault();
+    const btn = e.target.querySelector("button"); btn.disabled = true; btn.innerHTML = `<span class="spin"></span> Loading film`;
+    const name = document.getElementById("n").value.trim(), host_name = document.getElementById("h").value.trim(), id = rid(6);
+    const { error } = await sb.from("nights").insert({ id, name, host_name });
+    if (error){ btn.disabled=false; btn.textContent="Start a roll"; return toast("Couldn't start. Try again."); }
+    store.set("hosting", [...mine, { id, name }]);
+    location.hash = `#/n/${id}/host`;
+  };
+  loadFace().catch(()=>{}); // warm up models
+}
+
+/* ---------- host ---------- */
+async function host(id){
+  const { data: night } = await sb.from("nights").select("*").eq("id", id).single();
+  if (!night){ $app.innerHTML = `${top()}<div class="empty">This roll doesn't exist.</div>`; return; }
+  const joinUrl = `${location.origin}${location.pathname}#/n/${id}`;
+  let members = [], photos = [];
+  $app.innerHTML = `
+    ${top("Host · Roll " + esc(id).toUpperCase())}
+    <div class="split host-split"><div class="col-left">
+    <div class="envelope">
+      <div class="label">${esc(night.host_name)}'s roll</div>
+      <div class="env-title display">${esc(night.name)}</div>
+      <div class="qr">
+        <img alt="QR code to join" src="https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=0&color=7E0B3D&bgcolor=FFF3F7&data=${encodeURIComponent(joinUrl)}">
+        <div><div class="label">Scan to get<br>your pics</div><button class="copy" id="cp">Copy link</button></div>
+      </div>
+      <div class="env-row"><span>On this roll</span><b id="mc">0 people</b></div>
+      <div class="roster" id="roster"></div>
+      <div class="env-row"><span>Exposures</span><b id="pc">0</b></div>
+      <div class="env-row"><span>Delivered</span><b id="dc">0 prints</b></div>
+    </div>
+    </div><div class="col-right">
+    <label class="btn" id="up"><input type="file" accept="image/*" multiple id="files">Drop in photos</label>
+    <div class="status" id="st"></div>
+    <button class="copy" id="rescan" style="margin-top:4px">Re-scan all photos for faces</button>
+    <div class="prints" id="grid"></div>
+    </div></div>
+    ${foot()}`;
+  document.getElementById("cp").onclick = async () => { try{ await navigator.clipboard.writeText(joinUrl); toast("Link copied"); }catch{ prompt("Copy this link", joinUrl); } };
+
+  const renderRoster = (newId) => {
+    document.getElementById("mc").textContent = `${members.length} ${members.length===1?"person":"people"}`;
+    document.getElementById("roster").innerHTML = members.map(m =>
+      `<span class="chip ${m.id===newId?"new":""}">${m.selfie_url?`<img src="${esc(m.selfie_url)}" alt="">`:"<i></i>"}${esc(m.name)}</span>`).join("") ||
+      `<span class="label" style="padding:4px 0">Waiting for friends to scan…</span>`;
+  };
+  const renderGrid = (fresh=new Set()) => {
+    let delivered = 0;
+    document.getElementById("pc").textContent = photos.length;
+    document.getElementById("grid").innerHTML = photos.map(p => {
+      const who = members.filter(m => isIn(p, m)); delivered += who.length;
+      return `<div class="print ${fresh.has(p.id)?"drop":""}" data-id="${p.id}" style="transform:rotate(${rot(p.id)}deg)">
+        <div class="ph"><img src="${esc(p.url)}" loading="lazy" alt=""></div>
+        <div class="cap">${p.uploaded_by && p.uploaded_by !== night.host_name ? `by ${esc(p.uploaded_by)} · ` : ""}${who.length ? `→ <b>${esc(who.map(m=>m.name).join(", "))}</b>` : `${(p.faces||[]).length} face${(p.faces||[]).length===1?"":"s"} · tap to tag`}</div>
+      </div>`;
+    }).join("");
+    document.getElementById("dc").textContent = `${delivered} print${delivered===1?"":"s"}`;
+    document.querySelectorAll("#grid .print").forEach(el => el.onclick = () => tagSheet(photos.find(p => p.id === el.dataset.id)));
+  };
+  const tagSheet = (p) => {
+    const s = document.createElement("div"); s.className = "sheet";
+    const draw = () => {
+      s.innerHTML = `<div class="sheet-in"><img class="full" src="${esc(p.url)}" alt="">
+        <div class="label">Who's in this one?</div>
+        <div class="roster">${members.map(m => `<button class="chip ${isIn(p,m)?"on":""}" data-m="${m.id}" style="font:inherit;cursor:pointer">${m.selfie_url?`<img src="${esc(m.selfie_url)}" alt="">`:"<i></i>"}${esc(m.name)}</button>`).join("") || `<span class="label">Nobody's joined yet.</span>`}</div>
+        <button class="btn ghost" id="done" style="margin-top:18px">Done</button></div>`;
+      s.querySelector("#done").onclick = () => s.remove();
+      s.querySelectorAll("[data-m]").forEach(b => b.onclick = async () => {
+        const mid = b.dataset.m, m = members.find(x=>x.id===mid);
+        let tagged = new Set(p.tagged||[]);
+        if (isIn(p, m) && !tagged.has(mid)) { toast("Matched by face already"); return; }
+        tagged.has(mid) ? tagged.delete(mid) : tagged.add(mid);
+        p.tagged = [...tagged]; draw(); renderGrid();
+        await sb.from("photos").update({ tagged: p.tagged }).eq("id", p.id);
+      });
+    };
+    s.onclick = e => { if (e.target === s) s.remove(); };
+    draw(); document.body.appendChild(s);
+  };
+
+  const [{ data: ms }, { data: ps }] = await Promise.all([
+    sb.from("members").select("*").eq("night_id", id).order("created_at"),
+    sb.from("photos").select("*").eq("night_id", id).order("created_at", { ascending: false }),
+  ]);
+  members = ms || []; photos = ps || [];
+  renderRoster(); renderGrid();
+
+  const ch = sb.channel("host-"+id)
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "members", filter: `night_id=eq.${id}` }, ({ new: m }) => {
+      if (!members.find(x=>x.id===m.id)) { members.push(m); renderRoster(m.id); renderGrid(); toast(`${m.name} joined the roll`); }
+    })
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "members", filter: `night_id=eq.${id}` }, ({ new: m }) => {
+      const x = members.find(y=>y.id===m.id); if (x) { Object.assign(x, m); renderGrid(); }
+    })
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "photos", filter: `night_id=eq.${id}` }, ({ new: p }) => {
+      if (!photos.find(x=>x.id===p.id)) { photos.unshift(p); renderGrid(new Set([p.id])); }
+    })
+    .subscribe();
+  cleanup.push(() => sb.removeChannel(ch));
+
+  const st = document.getElementById("st");
+  document.getElementById("files").onchange = async (e) => {
+    const files = [...e.target.files]; e.target.value = "";
+    await uploadToRoll(id, files, st, night.host_name, row => { if (!photos.find(x=>x.id===row.id)) { photos.unshift(row); renderGrid(new Set([row.id])); } });
+  };
+  document.getElementById("rescan").onclick = async () => {
+    if (!photos.length) return toast("No photos yet");
+    st.innerHTML = `<span class="spin"></span> Loading the darkroom…`;
+    try { await loadSSD(); } catch { st.textContent = "Face engine didn't load."; return; }
+    let i = 0;
+    for (const p of photos) {
+      i++; st.innerHTML = `<span class="spin"></span> Re-scanning ${i} of ${photos.length}`;
+      try {
+        const img = await loadImg(p.url);
+        const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext("2d").drawImage(img,0,0);
+        p.faces = await facesInGroup(c);
+        await sb.from("photos").update({ faces: p.faces }).eq("id", p.id);
+        renderGrid();
+      } catch (err) { console.error(err); }
+    }
+    st.textContent = "Re-scan done";
+  };
+}
+
+/* ---------- join ---------- */
+async function join(id){
+  const me = store.get("me-"+id);
+  if (me) { location.hash = `#/n/${id}/me/${me}`; return; }
+  const { data: night } = await sb.from("nights").select("*").eq("id", id).single();
+  if (!night){ $app.innerHTML = `${top()}<div class="empty">This roll doesn't exist.</div>`; return; }
+  $app.innerHTML = `
+    ${top("Roll " + esc(id).toUpperCase())}
+    <div class="label">${esc(night.host_name)} promised to send you</div>
+    <h1 class="display" style="font-size:clamp(52px,16vw,84px);margin:8px 0 6px">the pics from<br><span class="hot">${esc(night.name)}</span></h1>
+    <p class="lede">Take one selfie so the photos you're in can find you. That's it.</p>
+    <img class="selfie-preview" id="pv" alt="" style="display:none">
+    <form id="f" class="stack">
+      <div class="field"><label class="label" for="nm">Your name</label><input id="nm" type="text" placeholder="Maya" maxlength="24" required></div>
+      <label class="btn" id="sb"><input type="file" accept="image/*" capture="user" id="sf">Take a selfie</label>
+      <div class="status" id="st"></div>
+    </form>
+    ${foot()}`;
+  loadFace().catch(()=>{});
+  const st = document.getElementById("st");
+  document.getElementById("f").onsubmit = e => e.preventDefault();
+  document.getElementById("sf").onchange = async (e) => {
+    const f = e.target.files[0];
+    const name = document.getElementById("nm").value.trim();
+    if (!name){ e.target.value = ""; toast("Add your name first"); document.getElementById("nm").focus(); return; }
+    if (!f) return;
+    const sbtn = document.getElementById("sb");
+    sbtn.style.pointerEvents = "none"; sbtn.style.opacity = .6;
+    try{
+      const { canvas, blob } = await shrink(f, 900);
+      e.target.value = "";
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+      const pv = document.getElementById("pv"); pv.src = dataUrl; pv.style.display = "block"; pv.classList.add("pop");
+      st.innerHTML = `<span class="spin"></span> Sealing your envelope…`;
+      const selfie_url = await uploadBlob(id, blob, "s");
+      const { data: m, error } = await sb.from("members").insert({ night_id: id, name, selfie_url }).select().single();
+      if (error) throw error;
+      store.set("me-"+id, m.id);
+      try { sessionStorage.setItem("selfie-"+m.id, dataUrl); } catch {}
+      location.hash = `#/n/${id}/me/${m.id}`;
+    }catch(err){ console.error(err); st.textContent = "Something went wrong. Try again."; sbtn.style.pointerEvents=""; sbtn.style.opacity=1; }
+  };
+}
+
+/* ---------- album ---------- */
+async function album(id, mid){
+  const [{ data: night }, { data: me }] = await Promise.all([
+    sb.from("nights").select("*").eq("id", id).single(),
+    sb.from("members").select("*").eq("id", mid).single(),
+  ]);
+  if (!night || !me){ $app.innerHTML = `${top()}<div class="empty">Can't find your envelope.</div>`; return; }
+  let mine = [];
+  $app.innerHTML = `
+    ${top("Roll " + esc(id).toUpperCase())}
+    <div class="envelope">
+      <div class="label">Prints for</div>
+      <div class="env-title display">${esc(me.name)}</div>
+      <div class="env-cap" id="cap"></div>
+      <div class="env-row"><span>${esc(night.name)}</span><b id="cnt">0 prints</b></div>
+      <div class="env-row"><span>From</span><b>${esc(night.host_name)}</b></div>
+      <div class="env-row"><span class="live">Watching for new prints</span><span id="learn" style="color:var(--hot)"></span></div>
+    </div>
+    <label class="btn ghost" style="border-style:dashed"><input type="file" accept="image/*" multiple id="gfiles">Add your photos to the roll</label>
+    <div class="status" id="gst"></div>
+    <div id="body"></div>
+    ${foot()}`;
+  const body = document.getElementById("body");
+  document.getElementById("gfiles").onchange = async (e) => {
+    const files = [...e.target.files]; e.target.value = "";
+    const n = await uploadToRoll(id, files, document.getElementById("gst"), me.name);
+    if (n) toast("Sent. Everyone in them gets a copy");
+  };
+  let capFor = "";
+  const caption = async () => {
+    const key = mine.map(p=>p.id).slice(0,4).join(",");
+    if (!mine.length || key === capFor) return;
+    capFor = key;
+    const el = document.getElementById("cap"), ck = "cap-"+mid+"-"+key;
+    const cached = sessionStorage.getItem(ck);
+    if (cached) { el.textContent = cached; return; }
+    try{
+      const r = await fetch("/api/caption", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: me.name, night: night.name, urls: mine.slice(0,4).map(p=>p.url) }) });
+      if (!r.ok) return;
+      const { caption } = await r.json();
+      if (caption && capFor === key) { el.textContent = caption; el.classList.add("in"); try{ sessionStorage.setItem(ck, caption) }catch{} }
+    }catch{}
+  };
+  const render = (fresh=new Set()) => {
+    caption();
+    document.getElementById("cnt").textContent = `${mine.length} print${mine.length===1?"":"s"}`;
+    if (!mine.length){
+      body.innerHTML = `<div class="empty"><div class="display" style="font-size:34px;margin-bottom:8px">Still in the darkroom</div>When ${esc(night.host_name)} drops in the photos, the ones you're in develop right here. Keep this page open.</div>`;
+      return;
+    }
+    body.innerHTML = `<button class="btn" id="save">Save all ${mine.length}</button>
+      <div class="prints">${mine.map(p => `<div class="print ${fresh.has(p.id)?"developing drop":""}" data-id="${p.id}" style="transform:rotate(${rot(p.id)}deg)">
+        ${fresh.has(p.id)?`<span class="stamp">NEW</span>`:""}
+        <div class="ph"><img src="${esc(p.url)}" alt=""></div>
+        <div class="cap">${fmtTime(p.created_at)} · <b>${esc(night.name)}</b></div></div>`).join("")}</div>`;
+    body.querySelectorAll(".print").forEach(el => el.onclick = () => view(mine.find(p=>p.id===el.dataset.id)));
+    document.getElementById("save").onclick = saveAll;
+  };
+  const view = p => {
+    const s = document.createElement("div"); s.className = "sheet";
+    s.innerHTML = `<div class="sheet-in"><img class="full" src="${esc(p.url)}" alt="">
+      <div class="label" style="margin-bottom:12px">Press and hold the photo to save</div>
+      <button class="btn" id="sh">Share / Save</button><button class="btn ghost" id="cl" style="margin-top:12px">Close</button></div>`;
+    s.onclick = e => { if (e.target === s) s.remove(); };
+    s.querySelector("#cl").onclick = () => s.remove();
+    s.querySelector("#sh").onclick = () => shareFiles([p]);
+    document.body.appendChild(s);
+  };
+  async function shareFiles(list){
+    try{
+      const files = await Promise.all(list.map(async (p,i) => { const b = await (await fetch(p.url)).blob(); return new File([b], `pinky-${i+1}.jpg`, { type: "image/jpeg" }); }));
+      if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files, title: night.name }); return; }
+      files.forEach(f => { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); });
+    }catch(e){ if (e?.name !== "AbortError") toast("Couldn't save. Press and hold instead."); }
+  }
+  async function saveAll(){ toast("Getting your prints…"); await shareFiles(mine); }
+
+  const { data: ps } = await sb.from("photos").select("*").eq("night_id", id).order("created_at", { ascending: false });
+  let all = ps || [];
+  mine = all.filter(p => isIn(p, me));
+  render();
+
+  if (!me.descriptor) {
+    const ls = document.getElementById("learn");
+    ls.innerHTML = `<span class="spin"></span> Learning your face · first time only`;
+    (async () => {
+      try{
+        const src = sessionStorage.getItem("selfie-"+mid) || me.selfie_url;
+        const img = await new Promise((res,rej)=>{ const i=new Image(); i.crossOrigin="anonymous"; i.onload=()=>res(i); i.onerror=rej; i.src=src; });
+        const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext("2d").drawImage(img,0,0);
+        const d = await oneFace(c);
+        if (!d) { ls.textContent = "Couldn't read your face · the host can tag you"; return; }
+        me.descriptor = d;
+        await sb.from("members").update({ descriptor: d }).eq("id", mid);
+        ls.textContent = "Face learned ✓";
+        const before = new Set(mine.map(p=>p.id));
+        mine = all.filter(p => isIn(p, me));
+        render(new Set(mine.filter(p=>!before.has(p.id)).map(p=>p.id)));
+        setTimeout(()=>{ ls.textContent = ""; }, 2500);
+      }catch(err){ console.error(err); ls.textContent = "Couldn't read your face · the host can tag you"; }
+    })();
+  }
+
+  const onPhoto = ({ new: p }) => {
+    if (!all.find(x=>x.id===p.id)) all.unshift(p); else Object.assign(all.find(x=>x.id===p.id), p);
+    const has = mine.find(x=>x.id===p.id);
+    if (isIn(p, me)) {
+      if (has) Object.assign(has, p);
+      else { mine.unshift(p); render(new Set([p.id])); toast("A new print just developed"); if (navigator.vibrate) navigator.vibrate(60); }
+    } else if (has) { mine = mine.filter(x=>x.id!==p.id); render(); }
+  };
+  const ch = sb.channel("me-"+mid)
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "photos", filter: `night_id=eq.${id}` }, onPhoto)
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "photos", filter: `night_id=eq.${id}` }, onPhoto)
+    .subscribe();
+  cleanup.push(() => sb.removeChannel(ch));
+}
+
+route();
+</script>
+</body>
+</html>
