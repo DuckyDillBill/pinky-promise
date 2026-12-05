@@ -335,13 +335,24 @@ async function uploadToRoll(id, files, st, by, onRow, onFaces){
   return sent;
 }
 
+// "Face key": remember your face on this device so future rolls are one tap.
+const myFace = () => store.get("myface");
+const avgDesc = ds => ds[0].map((_, i) => Math.round(ds.reduce((a, d) => a + d[i], 0) / ds.length * 10000) / 10000);
+function rememberFace(name, url, d){
+  const f = myFace() || { name, url, descs: [] };
+  f.name = f.name || name; f.url = f.url || url;
+  if (d) f.descs = [...(f.descs || []), d].slice(-6);
+  store.set("myface", f);
+}
+
 let cleanup = [];
 function route(){
   cleanup.forEach(f => { try{ f() }catch{} }); cleanup = [];
   window.scrollTo(0,0);
   const p = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
-  $app.className = (p[0] === "n" && p[2] !== "host") ? "narrow" : "";
-  document.body.classList.toggle("is-home", p[0] !== "n");
+  $app.className = ((p[0] === "n" && p[2] !== "host") || p[0] === "me") ? "narrow" : "";
+  document.body.classList.toggle("is-home", p[0] !== "n" && p[0] !== "me");
+  if (p[0] === "me") return facePage();
   if (p[0] === "n" && p[1] && p[2] === "host") return host(p[1]);
   if (p[0] === "n" && p[1] && p[2] === "me" && p[3]) return album(p[1], p[3]);
   if (p[0] === "n" && p[1]) return join(p[1]);
@@ -354,7 +365,7 @@ document.addEventListener("click", e => { if (e.target.closest(".btn,.chip,.prin
 function home(){
   const mine = store.get("hosting") || [];
   $app.innerHTML = `
-    ${top("Roll 001")}
+    ${top(`<a href="#/me" style="color:var(--hot)">${myFace()?.descs?.length ? "Your face key ✓" : "Save your face →"}</a>`)}
     <div class="split home-split"><div class="col-left">
     <h1 class="display">I'll send<br>you the pics <span class="strike">later</span><br><span class="hot">Pinky<br>promise.</span></h1>
     <p class="lede">Shoot the night. Drop the photos in once. Everyone you shot gets the ones they're in. Nobody downloads anything.</p>
@@ -386,6 +397,50 @@ function home(){
 }
 
 /* ---------- host ---------- */
+function facePage(){
+  const f = myFace();
+  const n = f?.descs?.length || 0;
+  $app.innerHTML = `
+    ${top("Face key")}
+    <h1 class="display" style="font-size:clamp(52px,16vw,84px);margin-bottom:6px">Your<br><span class="hot">face key</span></h1>
+    <p class="lede">Save your face once. Next time you scan a roll, you're in with one tap, and the more photos of you you add, the better it finds you in group shots.</p>
+    ${f?.url ? `<img class="selfie-preview" src="${esc(f.url)}" alt="">` : ""}
+    ${n ? `<div class="label" style="text-align:center;margin-bottom:14px">${n} photo${n===1?"":"s"} of you saved on this phone</div>` : ""}
+    <div class="stack">
+      <div class="field"><label class="label" for="fn">Your name</label><input id="fn" type="text" maxlength="24" placeholder="Maya" value="${esc(f?.name || "")}"></div>
+      <label class="btn"><input type="file" accept="image/*" multiple id="ff">${n ? "Add more photos of me" : "Add photos of me"}</label>
+      <div class="status" id="fst"></div>
+      ${f ? `<button class="copy" id="forget">Forget my face on this phone</button>` : ""}
+    </div>
+    ${foot()}`;
+  loadFace().catch(()=>{});
+  const st = document.getElementById("fst");
+  document.getElementById("ff").onchange = async e => {
+    const files = [...e.target.files]; e.target.value = "";
+    const name = document.getElementById("fn").value.trim();
+    if (!name) { toast("Add your name first"); return; }
+    if (!files.length) return;
+    let saved = 0, i = 0;
+    for (const file of files) {
+      i++; st.innerHTML = `<span class="spin"></span> Learning photo ${i} of ${files.length}`;
+      try {
+        const { canvas, blob } = await shrink(file, 900);
+        const d = await oneFace(canvas);
+        if (!d) continue;
+        let url = myFace()?.url;
+        if (!url) url = await uploadBlob("faces", blob, "f");
+        const cur = myFace(); if (cur) cur.name = name, store.set("myface", cur);
+        rememberFace(name, url, d); saved++;
+      } catch (err) { console.error(err); }
+    }
+    const cur = myFace(); if (cur) { cur.name = name; store.set("myface", cur); }
+    toast(saved ? `Saved ${saved} photo${saved===1?"":"s"} of you` : "Couldn't find a face. Try brighter light.");
+    facePage();
+  };
+  const fg = document.getElementById("forget");
+  if (fg) fg.onclick = () => { localStorage.removeItem("myface"); toast("Forgotten"); facePage(); };
+}
+
 async function host(id){
   const { data: night } = await sb.from("nights").select("*").eq("id", id).single();
   if (!night){ $app.innerHTML = `${top()}<div class="empty">This roll doesn't exist.</div>`; return; }
@@ -549,7 +604,14 @@ async function join(id){
     ${top("Roll " + esc(id).toUpperCase())}
     <div class="label">${esc(night.host_name)} promised to send you</div>
     <h1 class="display" style="font-size:clamp(52px,16vw,84px);margin:8px 0 6px">the pics from<br><span class="hot">${esc(night.name)}</span></h1>
-    <p class="lede">Take one selfie so the photos you're in can find you. That's it.</p>
+    ${myFace()?.descs?.length ? `
+      <div class="envelope" style="display:flex;gap:14px;align-items:center;margin-top:16px">
+        <img src="${esc(myFace().url)}" alt="" style="width:64px;height:64px;border-radius:50%;object-fit:cover;border:1.5px solid var(--ink)">
+        <div><div class="label">Welcome back</div><div class="display" style="font-size:36px">${esc(myFace().name)}</div></div>
+      </div>
+      <button class="btn" id="quick">Join as ${esc(myFace().name)}</button>
+      <div class="label" style="text-align:center;margin:18px 0 6px">or join as someone else</div>` : `
+    <p class="lede">Take one selfie so the photos you're in can find you. That's it.</p>`}
     <img class="selfie-preview" id="pv" alt="" style="display:none">
     <form id="f" class="stack">
       <div class="field"><label class="label" for="nm">Your name</label><input id="nm" type="text" placeholder="Maya" maxlength="24" required></div>
@@ -560,6 +622,16 @@ async function join(id){
   loadFace().catch(()=>{});
   const st = document.getElementById("st");
   document.getElementById("f").onsubmit = e => e.preventDefault();
+  const quick = document.getElementById("quick");
+  if (quick) quick.onclick = async () => {
+    const f = myFace(); quick.disabled = true; quick.innerHTML = `<span class="spin"></span> Joining`;
+    try {
+      const { data: m, error } = await sb.from("members").insert({ night_id: id, name: f.name, selfie_url: f.url, descriptor: avgDesc(f.descs) }).select().single();
+      if (error) throw error;
+      store.set("me-"+id, m.id);
+      location.hash = `#/n/${id}/me/${m.id}`;
+    } catch (err) { console.error(err); quick.disabled = false; quick.textContent = "Try again"; }
+  };
   document.getElementById("sf").onchange = async (e) => {
     const f = e.target.files[0];
     const name = document.getElementById("nm").value.trim();
@@ -683,6 +755,7 @@ async function album(id, mid){
 
   const gotFace = (d, ls, update) => {
     if (!d || (me.descriptor && !update)) return;
+    if (!myFace()?.descs?.length) rememberFace(me.name, me.selfie_url, d);
     me.descriptor = d;
     if (ls) { ls.textContent = "Face learned ✓"; setTimeout(()=>{ ls.textContent = ""; }, 2500); }
     const before = new Set(mine.map(p=>p.id));
